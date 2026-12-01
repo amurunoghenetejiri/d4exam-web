@@ -138,7 +138,6 @@ export const adminNav: RoleConfig = {
       items: [
         { label: "Dashboard", to: "/admin", icon: LayoutDashboard },
         { label: "Users", to: "/admin/users", icon: Users },
-        { label: "Students", to: "/admin/students", icon: GraduationCap },
         { label: "Teachers & Courses", to: "/admin/teachers", icon: Users },
         { label: "Departmental Officers", to: "/admin/officers", icon: ShieldCheck },
       ],
@@ -160,7 +159,6 @@ export const adminNav: RoleConfig = {
       items: [
         { label: "Examinations", to: "/admin/examinations", icon: FileText },
         { label: "Results", to: "/admin/results", icon: BarChart3 },
-        { label: "Carryover Students", to: "/admin/carryovers", icon: GraduationCap },
         { label: "Reports", to: "/admin/reports", icon: ScrollText },
       ],
     },
@@ -175,7 +173,7 @@ export const adminNav: RoleConfig = {
   ],
   bottomNav: [
     { label: "Home", to: "/admin", icon: Home },
-    { label: "Students", to: "/admin/students", icon: GraduationCap },
+    { label: "Users", to: "/admin/users", icon: Users },
     { label: "Exams", to: "/admin/examinations", icon: FileText },
     { label: "Profile", to: "/admin/profile", icon: User },
   ],
@@ -196,10 +194,17 @@ export const officerNav: RoleConfig = {
       ],
     },
     {
+      label: "Students",
+      items: [
+        { label: "All Students", to: "/officer/students", icon: GraduationCap },
+        { label: "Import Students", to: "/officer/student-import", icon: Users },
+        { label: "Carryover Students", to: "/officer/carryovers", icon: GraduationCap },
+      ],
+    },
+    {
       label: "Records",
       items: [
         { label: "Results", to: "/officer/results", icon: BarChart3 },
-        { label: "Carryover Students", to: "/officer/carryovers", icon: GraduationCap },
         { label: "Messages", to: "/officer/reports", icon: MessageSquare },
       ],
     },

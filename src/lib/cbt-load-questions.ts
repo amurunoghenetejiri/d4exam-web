@@ -512,8 +512,15 @@ export function reshuffleUnansweredPaper(
   const need = currentPaper.filter((q) => !isAnswered(q.id)).length;
   if (need <= 0) return currentPaper;
 
-  const byId = new Map(fullBank.map((q) => [q.id, q]));
-  let pool = fullBank.filter((q) => !answeredIds.has(q.id));
+  const onPaperIds = new Set(currentPaper.map((q) => q.id));
+  // Prefer questions from the full bank that are NOT already on the paper (new pool items).
+  // Example: bank has 20, paper has 5, student answered 2 → remaining 3 slots filled from the other 15.
+  let freshPool = fullBank.filter((q) => !answeredIds.has(q.id) && !onPaperIds.has(q.id));
+  let pool = freshPool;
+  if (pool.length < need) {
+    // Fallback: any unanswered not locked, including previous unanswered on paper
+    pool = fullBank.filter((q) => !answeredIds.has(q.id));
+  }
   if (pool.length < need) {
     pool = currentPaper.filter((q) => !isAnswered(q.id));
   }
@@ -528,12 +535,14 @@ export function reshuffleUnansweredPaper(
     picked = [...picked, ...seededShuffle(extra, seed + ":fill")].slice(0, need);
   }
 
-  if (opts.randomizeOptions) {
-    picked = picked.map((q) => ({
-      ...q,
-      options: seededShuffle(q.options, `${seed}:${q.id}:opts`),
-    }));
-  }
+  // Always reshuffle options on tab-leave (even if exam setting is off) so choices mix
+  picked = picked.map((q) => ({
+    ...q,
+    options: seededShuffle(
+      q.originalOptions?.length ? q.originalOptions : q.options,
+      `${seed}:${q.id}:opts`,
+    ),
+  }));
 
   const result: CbtQuestionRow[] = [];
   let pi = 0;

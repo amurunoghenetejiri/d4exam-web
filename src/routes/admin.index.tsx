@@ -107,7 +107,7 @@ function Page() {
       )}
 
       <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
-        <Stat to="/admin/students" label="Total Students" value={fmt(students)} icon={GraduationCap} />
+        <Stat to="/admin/students" label="Students (view)" value={fmt(students)} icon={GraduationCap} />
         <Stat to="/admin/teachers" label="Total Teachers" value={fmt(teachers)} icon={Users} />
         <Stat to="/admin/courses" label="Total Courses" value={fmt(courses)} icon={BookOpen} />
         <Stat to="/admin/examinations" label="Total Exams" value={fmt(exams)} icon={FileText} />

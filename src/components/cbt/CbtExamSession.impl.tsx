@@ -1000,7 +1000,8 @@ export function CbtExamPage() {
         examId: id,
         studentKey: key,
         salt: `${tabSwitchCountRef.current}:${Date.now()}`,
-        randomizeOptions: Boolean(security.randomizeOptions) || true,
+        // Always mix options after tab leave
+        randomizeOptions: true,
       });
       // Only update if something actually changed among unanswered
       const changed = next.some((q, i) => q.id !== current[i]?.id);
@@ -1008,7 +1009,7 @@ export function CbtExamPage() {
       setLivePaper(next);
       livePaperRef.current = next;
       orderedIdsRef.current = next.map((q) => q.id);
-      setWarnBanner("Unanswered questions were changed after you left the exam tab.");
+      setWarnBanner("You left the exam tab — unanswered questions and their options were reshuffled from the full paper pool.");
       window.setTimeout(() => setWarnBanner(null), 7000);
       // Persist new order on attempt when possible
       const aid = attemptIdRef.current;
