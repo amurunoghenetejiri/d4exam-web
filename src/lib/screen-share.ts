@@ -349,6 +349,28 @@ async function ensureNativeFrameListeners(): Promise<void> {
   listenersReady = Boolean(nativeFrameUnsub);
 }
 
+
+/** Minimal MediaStream so React state treats native JPEG capture as an active share. */
+function ensureNativePlaceholderStream(): MediaStream {
+  if (nativeStream && nativeStream.getTracks().length > 0) return nativeStream;
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 16;
+    canvas.height = 16;
+    const stream = canvas.captureStream(1);
+    nativeStream = stream;
+    return stream;
+  } catch {
+    try {
+      // Older path: empty MediaStream
+      nativeStream = new MediaStream();
+      return nativeStream;
+    } catch {
+      return nativeStream || new MediaStream();
+    }
+  }
+}
+
 async function startNativeScreenShare(): Promise<ScreenShareStartResult> {
   if (startInFlight) return startInFlight;
   const run = (async (): Promise<ScreenShareStartResult> => {
@@ -391,7 +413,7 @@ async function startNativeScreenShare(): Promise<ScreenShareStartResult> {
             /* ignore */
           }
           console.info("[screen-share] SCREEN_SHARE_CONNECTED reused active capture");
-          return { ok: true, stream: nativeStream! };
+          return { ok: true, stream: ensureNativePlaceholderStream() };
         }
       } catch {
         /* continue */
@@ -406,7 +428,7 @@ async function startNativeScreenShare(): Promise<ScreenShareStartResult> {
         } catch {
           /* ignore */
         }
-        return { ok: true, stream: nativeStream! };
+        return { ok: true, stream: ensureNativePlaceholderStream() };
       }
       const avail = await D4ScreenShare().isAvailable();
       if (!avail?.available) {
@@ -459,7 +481,7 @@ async function startNativeScreenShare(): Promise<ScreenShareStartResult> {
         "gen=",
         sessionGeneration,
       );
-      return { ok: true, stream: nativeStream! };
+      return { ok: true, stream: ensureNativePlaceholderStream() };
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       status = "error";

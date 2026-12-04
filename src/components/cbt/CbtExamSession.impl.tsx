@@ -1323,8 +1323,27 @@ export function CbtExamPage() {
           attemptIdRef.current = existingFull.id as string;
           setLiveAttemptId(existingFull.id as string);
           tabSwitchCountRef.current = Number(existingFull.tab_switch_count ?? 0);
+          // Prefer metadata.tabSwitchCount if column lagged
+          try {
+            const meta0 = (existingFull as { metadata?: Record<string, unknown> }).metadata;
+            const metaCount = meta0 && typeof meta0 === "object" ? Number((meta0 as { tabSwitchCount?: unknown }).tabSwitchCount) : NaN;
+            if (Number.isFinite(metaCount) && metaCount > tabSwitchCountRef.current) {
+              tabSwitchCountRef.current = metaCount;
+            }
+          } catch { /* ignore */ }
           setTabSwitchCount(tabSwitchCountRef.current);
           fullscreenExitCountRef.current = Number(existingFull.fullscreen_exit_count ?? 0);
+          // If student already hit the limit before closing the page, apply consequence immediately on resume
+          try {
+            const maxTabs = Math.max(1, Number(security.maxTabSwitches) || 5);
+            if (tabSwitchCountRef.current >= maxTabs && !finishingRef.current && !doneRef.current) {
+              void applyConsequence(
+                "TAB_SWITCH",
+                `Tab violation limit already reached (${tabSwitchCountRef.current}/${maxTabs}).`,
+              );
+            }
+          } catch { /* ignore */ }
+
           // Restore timed pause if still active
           try {
             const meta = (existingFull as { metadata?: Record<string, unknown> }).metadata;
@@ -1403,6 +1422,48 @@ export function CbtExamPage() {
           ? orderedIdsRef.current
           : paper.map((q) => q.id);
         orderedIdsRef.current = orderIds;
+        // On resume after any prior tab leave: lock answered + reshuffle unanswered from full bank
+        if (tabSwitchCountRef.current > 0 && !previewMode) {
+          try {
+            const fullBank = prepareStudentPaper((questionsQ.data ?? []) as never, {
+              questionsToAnswer: null,
+              randomizeQuestions: false,
+              randomizeOptions: true,
+              studentKey: key,
+              examId: id,
+            });
+            const currentPaper = orderIds
+              .map((qid) => fullBank.find((q) => q.id === qid) || paper.find((q) => q.id === qid))
+              .filter(Boolean) as typeof paper;
+            if (currentPaper.length) {
+              const next = reshuffleUnansweredPaper(fullBank, currentPaper, answersRef.current, {
+                examId: id,
+                studentKey: key,
+                salt: `resume:${tabSwitchCountRef.current}`,
+                randomizeOptions: true,
+              });
+              orderedIdsRef.current = next.map((q) => q.id);
+              setLivePaper(next);
+              livePaperRef.current = next;
+              const lockedIds = new Set(
+                Object.keys(answersRef.current || {}).filter((k) => {
+                  const v = answersRef.current[k];
+                  return v !== undefined && v !== null && !(typeof v === "string" && !String(v).trim());
+                }),
+              );
+              setLockedAnswerIds(lockedIds);
+              if (attemptIdRef.current) {
+                void supabase.from("exam_attempts").update({
+                  question_order: next.map((q) => q.id),
+                  tab_switch_count: tabSwitchCountRef.current,
+                  updated_at: new Date().toISOString(),
+                } as never).eq("id", attemptIdRef.current);
+              }
+            }
+          } catch (e) {
+            console.warn("[cbt] resume reshuffle", e);
+          }
+        }
 
         if (!attemptIdRef.current) {
           const rpc2 = await startOrResumeAttempt({
@@ -1707,7 +1768,7 @@ export function CbtExamPage() {
                 <button key={qq.id} type="button" onClick={() => setIndex(i)}
                   className={cn("grid h-9 place-items-center rounded-md text-xs font-bold transition",
                     isCurrent && "bg-primary text-white ring-2 ring-primary/30",
-                    !isCurrent && lockedAnswerIds.has(qq.id) && "bg-slate-300 text-slate-600 line-through cursor-not-allowed",
+                    !isCurrent && lockedAnswerIds.has(qq.id) && "bg-slate-300 text-slate-600 cursor-not-allowed",
                     !isCurrent && !lockedAnswerIds.has(qq.id) && isFlag && "bg-amber-400 text-slate-900",
                     !isCurrent && !lockedAnswerIds.has(qq.id) && !isFlag && answered && "bg-emerald-500 text-white",
                     !isCurrent && !lockedAnswerIds.has(qq.id) && !answered && !isFlag && "border border-slate-200 bg-white text-slate-700 hover:border-primary")}>
@@ -1800,7 +1861,7 @@ export function CbtExamPage() {
                           setAnswers((a) => ({ ...a, [q.id]: oi }));
                         }}
                         className={cn("flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-left text-sm transition",
-                          locked ? "border-slate-200 bg-slate-50 opacity-50 cursor-not-allowed line-through" : selected ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "border-slate-200 hover:border-primary/40")}>
+                          locked ? "border-slate-200 bg-slate-100 opacity-70 cursor-not-allowed" : selected ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "border-slate-200 hover:border-primary/40")}>
                         <span className={cn("mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border text-xs font-bold",
                           selected ? "border-primary bg-primary text-white" : "border-slate-300 text-slate-500")}>{String.fromCharCode(65 + oi)}</span>
                         <span>{opt}</span>
