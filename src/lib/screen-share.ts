@@ -101,6 +101,11 @@ function createAndroidBridgePlugin(): D4ScreenSharePlugin {
       return { available: true, platform: "android-webview" };
     },
     async start() {
+      try {
+        if (getD4Android()?.isScreenShareActive?.() === true) {
+          return { active: true, reused: true };
+        }
+      } catch { /* ignore */ }
       const r = await waitStart();
       return { active: r.active };
     },
@@ -483,6 +488,10 @@ function ensureNativePlaceholderStream(): MediaStream {
 }
 
 async function startNativeScreenShare(): Promise<ScreenShareStartResult> {
+  // Reuse existing session — second start after gate permission is a common crash source
+  if (nativeActive || status === "active") {
+    return { ok: true, stream: ensureNativePlaceholderStream() };
+  }
   if (startInFlight) return startInFlight;
   const run = (async (): Promise<ScreenShareStartResult> => {
     starting = true;
