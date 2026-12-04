@@ -206,35 +206,18 @@ let startInFlight: Promise<ScreenShareStartResult> | null = null;
 let starting = false;
 
 export function isNativeAndroid(): boolean {
+  // Only true when a REAL native bridge exists. Never use localStorage flags alone —
+  // that broke desktop Chrome by routing getDisplayMedia traffic into the Android path.
   try {
     if (getD4Android()?.startScreenShare) return true;
   } catch { /* ignore */ }
-
-  try {
-    if (typeof isNativeShell === "function" && isNativeShell()) {
-      try {
-        if (Capacitor.getPlatform() === "android") return true;
-      } catch {
-        return true; // native shell on this app is Android-only
-      }
-    }
-  } catch {
-    /* ignore */
-  }
   try {
     if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android") return true;
-  } catch {
-    /* ignore */
-  }
+  } catch { /* ignore */ }
   try {
-    // Capacitor WebView UA (server.url remote load) even if isNativePlatform lags
-    const ua = typeof navigator !== "undefined" ? navigator.userAgent || "" : "";
-    if (ua.includes("; wv)") && /Android/i.test(ua)) return true;
-    if (/Android/i.test(ua) && /Capacitor/i.test(ua)) return true;
-    if (Capacitor.getPlatform() === "android") return true;
-  } catch {
-    /* ignore */
-  }
+    const Cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean; getPlatform?: () => string } }).Capacitor;
+    if (Cap?.isNativePlatform?.() && (Cap.getPlatform?.() || "").toLowerCase() === "android") return true;
+  } catch { /* ignore */ }
   return false;
 }
 
@@ -647,14 +630,30 @@ async function startWebScreenShare(): Promise<ScreenShareStartResult> {
       navigator.mediaDevices as MediaDevices &
         { getDisplayMedia: (c: DisplayMediaStreamOptions) => Promise<MediaStream> }
     ).getDisplayMedia.bind(navigator.mediaDevices);
-    const stream = await gdm({
-      video: {
-        frameRate: { ideal: 5, max: 10 },
-        width: { ideal: 720, max: 1280 },
-        height: { ideal: 1280, max: 1920 },
-      } as MediaTrackConstraints,
-      audio: false,
-    } as DisplayMediaStreamOptions);
+    // Prefer simple constraints — overly strict width/height breaks many desktop browsers
+    let stream: MediaStream;
+    try {
+      stream = await gdm({
+        video: true,
+        audio: false,
+      } as DisplayMediaStreamOptions);
+    } catch (firstErr) {
+      // Retry with explicit displaySurface preference
+      try {
+        stream = await gdm({
+          video: {
+            // @ts-expect-error displaySurface is valid in modern Chromium
+            displaySurface: "monitor",
+            frameRate: { ideal: 3, max: 8 },
+          } as MediaTrackConstraints,
+          audio: false,
+          // @ts-expect-error preferCurrentTab optional
+          preferCurrentTab: false,
+        } as DisplayMediaStreamOptions);
+      } catch {
+        throw firstErr;
+      }
+    }
     const track = stream.getVideoTracks()[0];
     if (!track) {
       stream.getTracks().forEach((t) => t.stop());

@@ -1286,7 +1286,13 @@ export function CbtExamPage() {
         try {
           examSafeToast.message("Preparing screen sharing…");
         } catch { /* ignore */ }
-        let share = await startScreenShareStream();
+        let share: Awaited<ReturnType<typeof startScreenShareStream>>;
+        try {
+          share = await startScreenShareStream();
+        } catch (shareErr) {
+          console.warn("[cbt] screen share threw", shareErr);
+          share = { ok: false, reason: "error", message: shareErr instanceof Error ? shareErr.message : "Screen share failed" };
+        }
         // Recoverable native races (FGS/MediaProjection timing): one automatic retry
         if (!share.ok && share.reason !== "denied") {
           await new Promise((r) => window.setTimeout(r, 900));
