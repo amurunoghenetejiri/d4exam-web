@@ -624,7 +624,7 @@ export function LiveMonitorPage({ courseIds = null, pageTitle }: LiveMonitorPage
         .eq("school_id", schoolId)
         .gte("created_at", since)
         .order("created_at", { ascending: false })
-        .limit(120);
+        .limit(400);
       if (error) return [];
       return (data ?? []) as IntegrityEvent[];
     },
@@ -1242,9 +1242,9 @@ export function LiveMonitorPage({ courseIds = null, pageTitle }: LiveMonitorPage
         if (e.attempt_id) return String(e.attempt_id) === attemptId;
         // Fallback: same exam (legacy rows without attempt_id)
         if (e.exam_id) return String(e.exam_id) === examId;
-        return false;
+        return true;
       })
-      .slice(0, 30);
+      .slice(0, 80);
   }, [events, selected]);
 
   const primaryExamLabel = (() => {
@@ -2006,7 +2006,7 @@ export function LiveMonitorPage({ courseIds = null, pageTitle }: LiveMonitorPage
                 {selected.title || "Exam"} · Attempt {String(selected.a.id).slice(0, 8)}…
               </p>
                 {selectedTimeline.length === 0 ? (
-                <p className="text-xs text-slate-500">No integrity events yet for this student on this exam attempt.</p>
+                <p className="text-xs text-slate-500">No activity yet for this student on this exam attempt. Answers, tab leaves and warnings will appear here live.</p>
               ) : (
                 <ul className="space-y-2">
                   {selectedTimeline.map((ev) => (

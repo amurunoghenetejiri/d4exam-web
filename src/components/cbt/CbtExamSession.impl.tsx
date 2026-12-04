@@ -1034,6 +1034,39 @@ export function CbtExamPage() {
     }
   };
 
+  // Live activity for officer: log each new answer (debounced per question)
+  const lastLoggedAnswersRef = useRef<Record<string, unknown>>({});
+  useEffect(() => {
+    if (!started || done || previewMode || !attemptIdRef.current) return;
+    if (!student?.studentId || !examQ.data?.school_id) return;
+    const prev = lastLoggedAnswersRef.current;
+    for (const [qid, val] of Object.entries(answers)) {
+      if (val == null || val === "") continue;
+      if (prev[qid] !== undefined && prev[qid] === val) continue;
+      // only log when newly answered or changed
+      if (prev[qid] === val) continue;
+      const qIndex = questions.findIndex((qq) => qq.id === qid);
+      const label = qIndex >= 0 ? `Q${qIndex + 1}` : "Question";
+      const desc =
+        typeof val === "number"
+          ? `${label}: selected option ${String.fromCharCode(65 + val)}`
+          : `${label}: answer updated`;
+      void logSecurityEvent({
+        schoolId: String(examQ.data.school_id),
+        examId: id,
+        attemptId: attemptIdRef.current,
+        studentId: student.studentId,
+        eventType: "ANSWERED_QUESTION",
+        severity: "low",
+        description: desc,
+        questionId: qid,
+        questionIndex: qIndex >= 0 ? qIndex + 1 : null,
+      });
+      prev[qid] = val;
+    }
+    lastLoggedAnswersRef.current = { ...prev };
+  }, [answers, started, done, previewMode, student?.studentId, id, examQ.data?.school_id, questions]);
+
   const TOTAL = questions.length;
   const q = questions[index];
   const answeredCount = Object.keys(answers).filter((k) => {

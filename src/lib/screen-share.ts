@@ -239,7 +239,7 @@ export function isNativeAndroid(): boolean {
 }
 
 /** Wait for Capacitor before MediaProjection calls. */
-export async function waitNativeAndroid(timeoutMs = 12_000): Promise<boolean> {
+export async function waitNativeAndroid(timeoutMs = 6_000): Promise<boolean> {
   if (isNativeAndroid()) return true;
   try {
     if (await waitForNativeShell(Math.min(timeoutMs, 12_000))) {
@@ -505,7 +505,7 @@ async function startNativeScreenShare(): Promise<ScreenShareStartResult> {
     starting = true;
     try {
       status = "requesting";
-      await waitNativeAndroid(12_000);
+      await waitNativeAndroid(4_000);
       // FGS on Android 13+ needs notification permission BEFORE MediaProjection
       try {
         await ensureNotifForScreenShare();
@@ -738,7 +738,7 @@ async function ensureNotifForScreenShare(): Promise<void> {
 }
 
 export async function startScreenShareStream(): Promise<ScreenShareStartResult> {
-  await waitNativeAndroid(12_000);
+  await waitNativeAndroid(4_000);
   if (isNativeAndroid()) return startNativeScreenShare();
   return startWebScreenShare();
 }
