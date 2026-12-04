@@ -49,22 +49,29 @@ function stopMediaStream(stream: MediaStream | null | undefined) {
 
 async function requestExamFullscreen(): Promise<boolean> {
   if (typeof document === "undefined") return false;
-  await enterExamImmersive();
+  // Immersive UI without forcing browser fullscreen on Android WebView
+  // (forced fullscreen often lags / freezes the CBT environment).
+  try {
+    await enterExamImmersive();
+  } catch { /* ignore */ }
+  try {
+    const { isNativeShell } = await import("@/native/platform");
+    if (isNativeShell()) return true;
+  } catch { /* ignore */ }
+  try {
+    const ua = typeof navigator !== "undefined" ? navigator.userAgent || "" : "";
+    if (/Android/i.test(ua) && (/; wv\)/i.test(ua) || /Capacitor/i.test(ua))) return true;
+  } catch { /* ignore */ }
   if (document.fullscreenElement) return true;
   try {
     const el = document.documentElement as HTMLElement & {
       webkitRequestFullscreen?: () => Promise<void> | void;
     };
+    // Soft attempt only — never block exam if this fails
     if (el.requestFullscreen) await el.requestFullscreen();
     else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
   } catch { /* blocked by browser / Android policy */ }
-  // On native Capacitor WebView, StatusBar.hide is the real immersive control.
-  // document.fullscreen may remain false — treat native immersive as success.
-  try {
-    const { isNativeShell } = await import("@/native/platform");
-    if (isNativeShell()) return true;
-  } catch { /* ignore */ }
-  return Boolean(document.fullscreenElement);
+  return true; // never hard-fail the exam on fullscreen
 }
 
 async function leaveExamFullscreen(): Promise<void> {
@@ -1229,6 +1236,17 @@ export function CbtExamPage() {
       // Enter exam UI immediately — no navy/blank hold while remaining setup finishes
       setStarted(true);
       startedRef.current = true;
+      // Guarantee timer is live right away (avoid 00:00 frozen clock)
+      try {
+        const now = Date.now();
+        if (endsAtRef.current == null || endsAtRef.current <= now + 1000) {
+          const durationSec = Math.max(60, Number(examQ.data?.duration_minutes ?? 60) * 60);
+          endsAtRef.current = now + durationSec * 1000;
+        }
+        setEndsAt(endsAtRef.current);
+        setSeconds(Math.max(1, Math.ceil((endsAtRef.current - now) / 1000)));
+      } catch { /* ignore */ }
+      setFsGate(false);
       const needScreen = Boolean(security.requireScreenShare) && !_opts.skipScreenShare;
       if (needScreen) {
         holdExamScreenShare(true);

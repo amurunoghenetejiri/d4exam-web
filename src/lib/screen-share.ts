@@ -56,10 +56,134 @@ type D4ScreenSharePlugin = {
   ): Promise<{ remove: () => void }>;
 };
 
+type D4AndroidBridge = {
+  isScreenShareAvailable?: () => boolean;
+  isScreenShareActive?: () => boolean;
+  startScreenShare?: () => void;
+  stopScreenShare?: () => void;
+  setScreenShareKeepAlive?: (hold: boolean) => void;
+  getLatestScreenFrame?: () => string;
+};
+
+function getD4Android(): D4AndroidBridge | null {
+  try {
+    const w = window as unknown as { D4Android?: D4AndroidBridge; __D4_NATIVE__?: boolean };
+    if (w.D4Android && (w.__D4_NATIVE__ || typeof w.D4Android.startScreenShare === "function")) {
+      return w.D4Android;
+    }
+  } catch { /* ignore */ }
+  return null;
+}
+
+/** Adapter so the standalone WebView app (d4exam-app) works without Capacitor. */
+function createAndroidBridgePlugin(): D4ScreenSharePlugin {
+  const waitStart = () =>
+    new Promise<{ active: boolean; error?: string }>((resolve) => {
+      const done = (active: boolean, error?: string) => {
+        window.removeEventListener("d4-screenshare-start", onStart as EventListener);
+        resolve({ active, error });
+      };
+      const onStart = (ev: Event) => {
+        const d = (ev as CustomEvent).detail || {};
+        done(Boolean(d.active), d.error ? String(d.error) : undefined);
+      };
+      window.addEventListener("d4-screenshare-start", onStart as EventListener, { once: true });
+      window.setTimeout(() => done(getD4Android()?.isScreenShareActive?.() === true, "timeout"), 60_000);
+      try {
+        getD4Android()?.startScreenShare?.();
+      } catch (e) {
+        done(false, e instanceof Error ? e.message : "start failed");
+      }
+    });
+
+  return {
+    async isAvailable() {
+      return { available: true, platform: "android-webview" };
+    },
+    async start() {
+      const r = await waitStart();
+      return { active: r.active };
+    },
+    async stop() {
+      try { getD4Android()?.stopScreenShare?.(); } catch { /* ignore */ }
+      return { active: false };
+    },
+    async isActive() {
+      const active = getD4Android()?.isScreenShareActive?.() === true;
+      return { active, capturing: active, hasProjection: active, keepAlive: active };
+    },
+    async ensureRunning() {
+      const active = getD4Android()?.isScreenShareActive?.() === true;
+      if (active) return { active: true };
+      const r = await waitStart();
+      return { active: r.active, error: r.error };
+    },
+    async getLatestFrame() {
+      try {
+        const fromWin = (window as unknown as { __d4NativeScreenJpeg?: string; __d4NativeScreenTs?: number; __d4NativeScreenW?: number; __d4NativeScreenH?: number });
+        const jpeg = fromWin.__d4NativeScreenJpeg || getD4Android()?.getLatestScreenFrame?.() || "";
+        return {
+          active: Boolean(jpeg) || getD4Android()?.isScreenShareActive?.() === true,
+          jpeg: jpeg || undefined,
+          ts: fromWin.__d4NativeScreenTs,
+          width: fromWin.__d4NativeScreenW,
+          height: fromWin.__d4NativeScreenH,
+        };
+      } catch {
+        return { active: false };
+      }
+    },
+    async setKeepAlive(opts: { hold: boolean }) {
+      try { getD4Android()?.setScreenShareKeepAlive?.(Boolean(opts?.hold)); } catch { /* ignore */ }
+      const active = getD4Android()?.isScreenShareActive?.() === true;
+      return { keepAlive: Boolean(opts?.hold), active };
+    },
+    async addListener(event: "frame" | "stopped", cb: (data?: any) => void) {
+      if (event === "frame") {
+        const handler = () => {
+          try {
+            const raw = getD4Android()?.getLatestScreenFrame?.() || "";
+            if (!raw) return;
+            const jpeg = raw.startsWith("data:") ? raw.replace(/^data:image\/jpeg;base64,/, "") : raw;
+            const fromWin = window as unknown as { __d4NativeScreenTs?: number; __d4NativeScreenW?: number; __d4NativeScreenH?: number };
+            applyNativeJpeg(raw, fromWin.__d4NativeScreenTs);
+            cb({
+              jpeg,
+              width: fromWin.__d4NativeScreenW || 0,
+              height: fromWin.__d4NativeScreenH || 0,
+              ts: fromWin.__d4NativeScreenTs || Date.now(),
+            });
+          } catch { /* ignore */ }
+        };
+        window.addEventListener("d4-screenshare-frame", handler);
+        // Poll while active so officer feed stays warm even if events drop
+        const poll = window.setInterval(() => {
+          try {
+            if (getD4Android()?.isScreenShareActive?.()) handler();
+          } catch { /* ignore */ }
+        }, 1200);
+        return {
+          remove: () => {
+            window.removeEventListener("d4-screenshare-frame", handler);
+            window.clearInterval(poll);
+          },
+        };
+      }
+      const handler = () => cb({ active: false });
+      window.addEventListener("d4-screenshare-stopped", handler);
+      return { remove: () => window.removeEventListener("d4-screenshare-stopped", handler) };
+    },
+  };
+}
+
 let _plugin: D4ScreenSharePlugin | null = null;
 function D4ScreenShare(): D4ScreenSharePlugin {
   if (!_plugin) {
-    _plugin = registerPlugin<D4ScreenSharePlugin>("D4ScreenShare");
+    if (getD4Android()?.startScreenShare) {
+      _plugin = createAndroidBridgePlugin();
+    } else {
+      _plugin = registerPlugin<D4ScreenSharePlugin>("D4ScreenShare");
+    }
   }
   return _plugin;
 }
@@ -82,6 +206,10 @@ let startInFlight: Promise<ScreenShareStartResult> | null = null;
 let starting = false;
 
 export function isNativeAndroid(): boolean {
+  try {
+    if (getD4Android()?.startScreenShare) return true;
+  } catch { /* ignore */ }
+
   try {
     if (typeof isNativeShell === "function" && isNativeShell()) {
       try {
