@@ -24,11 +24,11 @@ export const Route = createFileRoute("/")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "D4EXAM — Smart, Secure Online Examination Platform for Schools" },
+      { title: "D4EXAM — Secure Online Examination Platform" },
       {
         name: "description",
         content:
-          "D4EXAM lets schools, colleges and universities conduct secure CBT examinations, manage students, build question banks, automate marking and publish results.",
+          "Secure examination environment: live camera, screen share, randomized questions, integrity recording, results and messaging.",
       },
     ],
   }),

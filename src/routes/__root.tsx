@@ -186,7 +186,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "description",
         content:
-          "D4EXAM is a secure computer-based testing (CBT) platform for schools, colleges and universities. Live camera proctoring, screen share monitoring, randomized questions, leave-exam recording, automated marking, results, materials and campus messaging — one examination environment.",
+          "Secure examination environment: live camera, screen share, randomized questions, integrity recording, results and messaging.",
       },
       { name: "application-name", content: "D4EXAM" },
       { name: "apple-mobile-web-app-title", content: "D4EXAM" },
@@ -240,13 +240,13 @@ function RootShell({ children }: { children: ReactNode }) {
         "name": "D4EXAM",
         "url": "https://d4exam.name.ng",
         "logo": "https://d4exam.name.ng/logo.png",
-        "description": "Professional CBT and examination management platform for schools, colleges and universities.",
+        "description": "Secure examination environment: live camera, screen share, randomized questions, integrity recording, results and messaging.",
       },
       {
         "@type": "WebSite",
         "name": "D4EXAM",
         "url": "https://d4exam.name.ng",
-        "description": "Secure online examination (CBT) platform for institutions.",
+        "description": "Secure examination environment: live camera, screen share, randomized questions, integrity recording, results and messaging.",
         "publisher": { "@type": "Organization", "name": "D4EXAM" },
       },
       {
@@ -263,7 +263,7 @@ function RootShell({ children }: { children: ReactNode }) {
           "Course materials and campus messaging"
         ],
         "url": "https://d4exam.name.ng",
-        "description": "Secure CBT with live camera, screen share, randomized questions, leave-exam recording, automated marking and results.",
+        "description": "Secure examination environment: live camera, screen share, randomized questions, integrity recording, results and messaging.",
       },
     ],
   };
