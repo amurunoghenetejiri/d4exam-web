@@ -12,4 +12,4 @@ Disallow: /student/
 Disallow: /teacher
 Disallow: /dashboard
 
-Sitemap: https://d4exam.name.ng/sitemap.xml
+Sitemap: https://www.d4exam.name.ng/sitemap.xml

@@ -195,7 +195,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "robots", content: "index, follow, max-image-preview:large" },
       { name: "googlebot", content: "index, follow" },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: "https://d4exam.name.ng/" },
+      { property: "og:url", content: "https://www.d4exam.name.ng/" },
       { property: "og:site_name", content: "D4EXAM" },
       { property: "og:title", content: "D4EXAM — Secure Online Examination Platform" },
       {
@@ -203,7 +203,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content:
           "Secure examination environment: live camera, screen share, randomized questions, integrity recording, results and messaging.",
       },
-      { property: "og:image", content: "https://d4exam.name.ng/logo.png" },
+      { property: "og:image", content: "https://www.d4exam.name.ng/logo.png" },
       { property: "og:locale", content: "en_US" },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:title", content: "D4EXAM — Secure Online Examination Platform" },
@@ -212,11 +212,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content:
           "Secure examination environment: live camera, screen share, randomized questions, integrity recording, results and messaging.",
       },
-      { name: "twitter:image", content: "https://d4exam.name.ng/logo.png" },
+      { name: "twitter:image", content: "https://www.d4exam.name.ng/logo.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      { rel: "canonical", href: "https://d4exam.name.ng/" },
+      { rel: "canonical", href: "https://www.d4exam.name.ng/" },
       { rel: "icon", type: "image/png", href: "/favicon.png" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       { rel: "apple-touch-icon", sizes: "180x180", href: "/apple-touch-icon.png" },
@@ -238,14 +238,14 @@ function RootShell({ children }: { children: ReactNode }) {
       {
         "@type": "Organization",
         "name": "D4EXAM",
-        "url": "https://d4exam.name.ng",
-        "logo": "https://d4exam.name.ng/logo.png",
+        "url": "https://www.d4exam.name.ng",
+        "logo": "https://www.d4exam.name.ng/logo.png",
         "description": "Secure examination environment: live camera, screen share, randomized questions, integrity recording, results and messaging.",
       },
       {
         "@type": "WebSite",
         "name": "D4EXAM",
-        "url": "https://d4exam.name.ng",
+        "url": "https://www.d4exam.name.ng",
         "description": "Secure examination environment: live camera, screen share, randomized questions, integrity recording, results and messaging.",
         "publisher": { "@type": "Organization", "name": "D4EXAM" },
       },
@@ -262,7 +262,7 @@ function RootShell({ children }: { children: ReactNode }) {
           "Automated marking and result release",
           "Course materials and campus messaging"
         ],
-        "url": "https://d4exam.name.ng",
+        "url": "https://www.d4exam.name.ng",
         "description": "Secure examination environment: live camera, screen share, randomized questions, integrity recording, results and messaging.",
       },
     ],

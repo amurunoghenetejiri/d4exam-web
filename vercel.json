@@ -2,14 +2,14 @@
   "redirects": [
     {
       "source": "/:path*",
-      "has": [{ "type": "host", "value": "www.d4exam.name.ng" }],
-      "destination": "https://d4exam.name.ng/:path*",
+      "has": [{ "type": "host", "value": "d4exam.name.ng" }],
+      "destination": "https://www.d4exam.name.ng/:path*",
       "permanent": true
     },
     {
       "source": "/:path*",
       "has": [{ "type": "host", "value": "d4exam-platform.vercel.app" }],
-      "destination": "https://d4exam.name.ng/:path*",
+      "destination": "https://www.d4exam.name.ng/:path*",
       "permanent": true
     }
   ],
