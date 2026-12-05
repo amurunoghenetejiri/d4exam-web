@@ -21,26 +21,30 @@ function isApkShell(): boolean {
   }
 }
 
-/** Route transition loader — skeleton panels (no spinner). */
+/** Route transition loader — animated skeleton, never navy splash. */
 function DefaultPending() {
+  const bar = "relative overflow-hidden rounded-lg bg-slate-200/80 before:absolute before:inset-0 before:-translate-x-full before:animate-[shimmer_1.2s_infinite] before:bg-gradient-to-r before:from-transparent before:via-white/70 before:to-transparent";
   return (
-    <div role="status" aria-live="polite" className="mx-auto w-full max-w-5xl space-y-4 px-4 py-6 sm:px-6">
-      <div className="h-7 w-48 animate-pulse rounded-lg bg-slate-200/80" />
-      <div className="h-4 w-72 max-w-full animate-pulse rounded-md bg-slate-200/60" />
+    <div role="status" aria-live="polite" className="mx-auto w-full max-w-5xl space-y-4 bg-slate-50 px-4 py-6 sm:px-6">
+      <style>{`@keyframes shimmer{100%{transform:translateX(100%)}}`}</style>
+      <div className={cnSafe(bar, "h-7 w-48")} />
+      <div className={cnSafe(bar, "h-4 w-72 max-w-full")} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="h-24 animate-pulse rounded-2xl bg-slate-200/70" />
+          <div key={i} className={cnSafe(bar, "h-24 rounded-2xl")} />
         ))}
       </div>
-      <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4">
-        <div className="h-4 w-1/3 animate-pulse rounded bg-slate-200/80" />
-        <div className="h-3 w-full animate-pulse rounded bg-slate-100" />
-        <div className="h-3 w-5/6 animate-pulse rounded bg-slate-100" />
-        <div className="h-3 w-2/3 animate-pulse rounded bg-slate-100" />
-        <div className="mt-4 h-32 animate-pulse rounded-xl bg-slate-100" />
+      <div className={cnSafe(bar, "h-40 rounded-2xl")} />
+      <div className="space-y-2 rounded-2xl border border-slate-100 bg-white p-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className={cnSafe(bar, "h-3 w-full")} style={{ width: `${88 - i * 12}%` }} />
+        ))}
       </div>
     </div>
   );
+}
+function cnSafe(...parts: string[]) {
+  return parts.filter(Boolean).join(" ");
 }
 
 function recoverAppShell() {

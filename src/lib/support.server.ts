@@ -1,12 +1,12 @@
 /**
  * Server-only support ticket submission.
- * Delivers every message to amurundestiny@gmail.com via Resend.
+ * Delivers every message to d4techsupport@gmail.com via Resend.
  * No secrets in client code — uses RESEND_API_KEY on the server.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { sendEmail } from "@/lib/email.server";
 
-export const SUPPORT_INBOX = "amurundestiny@gmail.com";
+export const SUPPORT_INBOX = "d4techsupport@gmail.com";
 export const SUPPORT_PHONE = "08165906606";
 
 export type SupportCategory =

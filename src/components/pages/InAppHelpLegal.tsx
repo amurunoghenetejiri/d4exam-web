@@ -29,7 +29,7 @@ import { submitSupportMessage } from "@/lib/support.server";
 
 export type HelpLegalDoc = "about" | "support" | "privacy" | "pricing";
 
-const SUPPORT_EMAIL = "amurundestiny@gmail.com";
+const SUPPORT_EMAIL = "d4techsupport@gmail.com";
 const SUPPORT_PHONE = "08165906606";
 
 const CATEGORIES = [

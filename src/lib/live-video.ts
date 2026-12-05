@@ -60,11 +60,23 @@ export async function captureJpegFromStream(
     await new Promise<void>((resolve) => {
       const onMeta = () => {
         video.removeEventListener("loadedmetadata", onMeta);
+        video.removeEventListener("loadeddata", onMeta);
         resolve();
       };
       video.addEventListener("loadedmetadata", onMeta);
-      window.setTimeout(() => resolve(), 300);
+      video.addEventListener("loadeddata", onMeta);
+      window.setTimeout(() => resolve(), 1200);
     });
+  }
+  // Some Chromium builds need a second play() after metadata for display media
+  if (!video.videoWidth) {
+    try {
+      video.srcObject = stream;
+      await video.play();
+      await new Promise((r) => window.setTimeout(r, 200));
+    } catch {
+      /* ignore */
+    }
   }
 
   const t0 = video.currentTime;
@@ -366,8 +378,8 @@ export function startLiveScreenPublisher(opts: {
         const stream = opts.getStream();
         if (stream && stream.getVideoTracks().some((t) => t.readyState === "live")) {
           frame = await captureJpegFromStream(stream, {
-            maxWidth: 480,
-            quality: 0.42,
+            maxWidth: 640,
+            quality: 0.5,
             mirror: false,
           });
         }

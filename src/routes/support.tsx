@@ -18,7 +18,7 @@ import { Mail, Phone, Clock, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { submitSupportMessage } from "@/lib/support.server";
 
-const SUPPORT_EMAIL = "amurundestiny@gmail.com";
+const SUPPORT_EMAIL = "d4techsupport@gmail.com";
 const SUPPORT_PHONE = "08165906606";
 
 const CATEGORIES = [

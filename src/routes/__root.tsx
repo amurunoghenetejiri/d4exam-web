@@ -143,7 +143,7 @@ function WebPushBootstrap() {
 
 function NotFoundComponent() {
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-[#0b1b3a] px-4">
+    <div className="flex min-h-dvh items-center justify-center bg-slate-50 px-4">
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
         <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
@@ -163,7 +163,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-[#0b1b3a] px-4">
+    <div className="flex min-h-dvh items-center justify-center bg-slate-50 px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">Something went wrong</h1>
         <p className="mt-2 text-sm text-muted-foreground">Don&apos;t worry — D4EXAM is still running. You can try again or head back home.</p>
@@ -191,7 +191,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "application-name", content: "D4EXAM" },
       { name: "apple-mobile-web-app-title", content: "D4EXAM" },
       { name: "author", content: "D4EXAM" },
-      { name: "theme-color", content: "#0b1b3a" },
+      { name: "theme-color", content: "#f8fafc" },
       { name: "robots", content: "index, follow, max-image-preview:large" },
       { name: "googlebot", content: "index, follow" },
       { property: "og:type", content: "website" },
@@ -268,11 +268,11 @@ function RootShell({ children }: { children: ReactNode }) {
     ],
   };
   return (
-    <html lang="en" style={{ backgroundColor: "#0b1b3a" }}>
+    <html lang="en" style={{ backgroundColor: "#f8fafc" }}>
       <head>
         <HeadContent />
       </head>
-      <body className="min-h-dvh text-foreground antialiased" style={{ backgroundColor: "#0b1b3a" }}>
+      <body className="min-h-dvh text-foreground antialiased" style={{ backgroundColor: "#f8fafc" }}>
         {children}
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(seoJsonLd) }} />
         <Scripts />

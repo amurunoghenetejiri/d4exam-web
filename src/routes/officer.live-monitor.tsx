@@ -1688,6 +1688,8 @@ export function LiveMonitorPage({ courseIds = null, pageTitle }: LiveMonitorPage
               {orderedFiltered.map((c) => (
                 <StudentCard
                   key={c.a.id}
+                  compact={gridDensity >= 6}
+                  density={gridDensity}
                   name={c.name}
                   matric={c.matric}
                   course={c.course}
@@ -2214,6 +2216,8 @@ function StudentCard({
   onDragStart,
   onDragOver,
   onDrop,
+  compact = false,
+  density = 4,
 }: {
   name: string;
   matric: string;
@@ -2233,7 +2237,10 @@ function StudentCard({
   onDragStart?: (id: string) => void;
   onDragOver?: (e: React.DragEvent, id: string) => void;
   onDrop?: (id: string, place?: "before" | "after" | "swap") => void;
+  compact?: boolean;
+  density?: number;
 }) {
+  void density;
   return (
     <button
       type="button"
@@ -2319,7 +2326,8 @@ function StudentCard({
     >
       <div
         className={cn(
-          "relative aspect-[4/3] min-h-[6.5rem] sm:min-h-[11rem] lg:min-h-[15rem] xl:min-h-[17rem]",
+          "relative aspect-[4/3] min-h-0",
+          compact ? "min-h-[4.5rem]" : "min-h-[7rem] sm:min-h-[9rem]",
           isDone
             ? "bg-gradient-to-br from-sky-800 via-slate-800 to-slate-900"
             : "bg-gradient-to-br from-slate-800 to-slate-900",
@@ -2399,9 +2407,11 @@ function StudentCard({
               </span>
             )}
           </div>
-          <p className="truncate text-[10px] font-bold leading-tight text-white drop-shadow sm:text-xs lg:text-sm">{name}</p>
-          <p className="truncate text-[8px] font-medium leading-tight text-white/85 sm:text-[10px]">{matric}</p>
-          <p className="truncate text-[8px] leading-tight text-white/65 sm:text-[9px]">{course}</p>
+          <p className={cn("truncate font-bold leading-tight text-white drop-shadow", compact ? "text-[9px]" : "text-[10px] sm:text-xs lg:text-sm")}>{name}</p>
+          <p className={cn("truncate font-medium leading-tight text-white/85", compact ? "text-[8px]" : "text-[8px] sm:text-[10px]")}>{matric}</p>
+          {!compact && (
+            <p className="truncate text-[8px] leading-tight text-white/65 sm:text-[9px]">{course}</p>
+          )}
         </div>
       </div>
     </button>
