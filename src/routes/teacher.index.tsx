@@ -5,6 +5,7 @@ import { PageHeader, SectionCard, StatusBadge, EmptyState, NavCard } from "@/com
 import { Button } from "@/components/ui/button";
 import { useTeacherContext } from "@/lib/teacher";
 import { supabase } from "@/integrations/supabase/client";
+import { PageSkeleton } from "@/components/ui/page-skeleton";
 
 export const Route = createFileRoute("/teacher/")({
   head: () => ({
@@ -70,7 +71,7 @@ function Page() {
   });
 
   if (isLoading && !teacher) {
-    return <p className="text-sm text-slate-500">Loading your dashboard…</p>;
+    return <PageSkeleton />;
   }
 
   if (!teacher) {

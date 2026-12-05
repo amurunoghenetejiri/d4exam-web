@@ -21,16 +21,24 @@ function isApkShell(): boolean {
   }
 }
 
-/** Route transition loader — compact, never full navy D4EXAM splash. */
+/** Route transition loader — skeleton panels (no spinner). */
 function DefaultPending() {
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="flex min-h-[35vh] flex-col items-center justify-center gap-3 bg-transparent px-6 py-10"
-    >
-      <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-200 border-t-[#2563eb]" />
-      <p className="text-sm font-medium text-slate-500">Loading…</p>
+    <div role="status" aria-live="polite" className="mx-auto w-full max-w-5xl space-y-4 px-4 py-6 sm:px-6">
+      <div className="h-7 w-48 animate-pulse rounded-lg bg-slate-200/80" />
+      <div className="h-4 w-72 max-w-full animate-pulse rounded-md bg-slate-200/60" />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="h-24 animate-pulse rounded-2xl bg-slate-200/70" />
+        ))}
+      </div>
+      <div className="space-y-3 rounded-2xl border border-slate-100 bg-white p-4">
+        <div className="h-4 w-1/3 animate-pulse rounded bg-slate-200/80" />
+        <div className="h-3 w-full animate-pulse rounded bg-slate-100" />
+        <div className="h-3 w-5/6 animate-pulse rounded bg-slate-100" />
+        <div className="h-3 w-2/3 animate-pulse rounded bg-slate-100" />
+        <div className="mt-4 h-32 animate-pulse rounded-xl bg-slate-100" />
+      </div>
     </div>
   );
 }

@@ -2116,13 +2116,7 @@ export function LiveMonitorPage({ courseIds = null, pageTitle }: LiveMonitorPage
           </div>
         </div>
       )}
-    </div>
-    </div>
-  );
-}
-
-
-      {lightbox && (
+      {lightbox ? (
         <div className="fixed inset-0 z-[80] flex flex-col bg-black" onClick={() => setLightbox(null)}>
           <div className="flex items-center gap-2 px-3 py-2 text-white">
             <button type="button" className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold" onClick={() => setLightbox(null)}>← Back</button>
@@ -2132,7 +2126,11 @@ export function LiveMonitorPage({ courseIds = null, pageTitle }: LiveMonitorPage
             <img src={lightbox.src} alt="" className="h-full w-full object-contain" />
           </div>
         </div>
-      )}
+      ) : null}
+    </div>
+    </div>
+  );
+}
 
 function StatCard({
   label,
