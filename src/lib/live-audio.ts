@@ -7,6 +7,8 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
 export const LIVE_MIC_EVENT = "mic-chunk";
+/** Officer → student voice (focus Talk button). */
+export const LIVE_OFFICER_TALK_EVENT = "officer-talk";
 export const LIVE_MIC_INTERVAL_MS = 80;
 export const LIVE_MIC_STALE_MS = 3_500;
 /** Target capture/encode rate — 16 kHz is speech-intelligible without robotic aliasing. */
@@ -21,6 +23,8 @@ export type LiveMicChunkPayload = {
   pcm: string;
   sampleRate: number;
   rms?: number;
+  /** When set, student players accept this as invigilator audio */
+  from?: "officer" | "student";
 };
 
 export function liveMicChannelName(schoolId: string): string {
@@ -270,6 +274,190 @@ const nextPlayAt = new WeakMap<AudioContext, number>();
  * Play a PCM chunk with gapless scheduling.
  * Returns false if AudioContext blocked.
  */
+
+/** Push-to-talk from officer/teacher to one student attempt. Requests mic permission. */
+export function startOfficerTalkPublisher(opts: {
+  schoolId: string;
+  attemptId: string;
+  studentId?: string | null;
+  examId?: string | null;
+}): LiveMicPublisher {
+  const { schoolId, attemptId } = opts;
+  if (!schoolId || !attemptId) return { stop: () => undefined };
+
+  let stopped = false;
+  let channel: RealtimeChannel | null = null;
+  let audioCtx: AudioContext | null = null;
+  let processor: ScriptProcessorNode | null = null;
+  let source: MediaStreamAudioSourceNode | null = null;
+  let mediaStream: MediaStream | null = null;
+  let timer: number | null = null;
+  let pending: Float32Array[] = [];
+  let inputRate = 48000;
+  const TARGET_RATE = LIVE_MIC_TARGET_RATE;
+
+  function flush() {
+    if (stopped || !channel || !pending.length) return;
+    let total = 0;
+    for (const p of pending) total += p.length;
+    if (total < Math.max(320, Math.floor(inputRate * 0.04))) return;
+    const merged = new Float32Array(total);
+    let off = 0;
+    for (const p of pending) {
+      merged.set(p, off);
+      off += p.length;
+    }
+    pending = [];
+    const down = downsampleLinear(merged, inputRate, TARGET_RATE);
+    if (down.length < 64) return;
+    let sum = 0;
+    for (let i = 0; i < down.length; i++) sum += down[i] * down[i];
+    const rms = Math.sqrt(sum / down.length);
+    if (rms < 0.0008) return;
+    const pcm = floatTo16BitPCM(down);
+    const b64 = abToBase64(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.byteLength));
+    const payload: LiveMicChunkPayload = {
+      attemptId,
+      studentId: opts.studentId ?? null,
+      examId: opts.examId ?? null,
+      ts: Date.now(),
+      pcm: b64,
+      sampleRate: TARGET_RATE,
+      rms,
+      from: "officer",
+    };
+    try {
+      void channel.send({ type: "broadcast", event: LIVE_OFFICER_TALK_EVENT, payload });
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function attach(stream: MediaStream) {
+    const tracks = stream.getAudioTracks().filter((t) => t.readyState === "live");
+    if (!tracks.length) return false;
+    try {
+      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      audioCtx = new AC();
+      void audioCtx.resume();
+      inputRate = audioCtx.sampleRate || 48000;
+      source = audioCtx.createMediaStreamSource(new MediaStream(tracks));
+      processor = audioCtx.createScriptProcessor(1024, 1, 1);
+      processor.onaudioprocess = (e) => {
+        if (stopped) return;
+        const input = e.inputBuffer.getChannelData(0);
+        pending.push(new Float32Array(input));
+        let len = 0;
+        for (const p of pending) len += p.length;
+        while (len > inputRate * 0.5 && pending.length > 1) {
+          len -= pending[0].length;
+          pending.shift();
+        }
+      };
+      source.connect(processor);
+      const gain = audioCtx.createGain();
+      gain.gain.value = 0;
+      processor.connect(gain);
+      gain.connect(audioCtx.destination);
+      return true;
+    } catch (e) {
+      console.warn("[officer-talk] attach", e);
+      return false;
+    }
+  }
+
+  void (async () => {
+    try {
+      mediaStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: false,
+      });
+    } catch (e) {
+      console.warn("[officer-talk] mic denied", e);
+      return;
+    }
+    if (stopped) {
+      try { mediaStream.getTracks().forEach((t) => t.stop()); } catch { /* */ }
+      return;
+    }
+    try {
+      channel = supabase.channel(liveMicChannelName(schoolId), {
+        config: { broadcast: { self: false } },
+      });
+      channel.subscribe((status) => {
+        if (status === "SUBSCRIBED" && mediaStream) {
+          attach(mediaStream);
+          timer = window.setInterval(() => {
+            if (!stopped) flush();
+          }, LIVE_MIC_INTERVAL_MS);
+        }
+      });
+    } catch (e) {
+      console.warn("[officer-talk] channel", e);
+    }
+  })();
+
+  return {
+    stop: () => {
+      stopped = true;
+      if (timer != null) {
+        try { window.clearInterval(timer); } catch { /* */ }
+        timer = null;
+      }
+      try {
+        processor?.disconnect();
+        source?.disconnect();
+        void audioCtx?.close();
+      } catch { /* */ }
+      processor = null;
+      source = null;
+      audioCtx = null;
+      pending = [];
+      try {
+        mediaStream?.getTracks().forEach((t) => t.stop());
+      } catch { /* */ }
+      mediaStream = null;
+      if (channel) {
+        try { void supabase.removeChannel(channel); } catch { /* */ }
+        channel = null;
+      }
+    },
+  };
+}
+
+export function startOfficerTalkSubscriber(opts: {
+  schoolId: string;
+  attemptId: string;
+  onChunk: (payload: LiveMicChunkPayload) => void;
+}): LiveMicSubscriber {
+  const { schoolId, attemptId, onChunk } = opts;
+  if (!schoolId || !attemptId) return { stop: () => undefined };
+  let channel: RealtimeChannel | null = null;
+  try {
+    channel = supabase.channel(liveMicChannelName(schoolId), {
+      config: { broadcast: { self: false } },
+    });
+    channel
+      .on("broadcast", { event: LIVE_OFFICER_TALK_EVENT }, (msg) => {
+        const payload = (msg?.payload || {}) as LiveMicChunkPayload;
+        if (!payload?.pcm || !payload.attemptId) return;
+        if (String(payload.attemptId) !== String(attemptId)) return;
+        onChunk(payload);
+      })
+      .subscribe();
+  } catch (e) {
+    console.warn("[officer-talk] subscribe", e);
+  }
+  return {
+    stop: () => {
+      if (channel) {
+        try { void supabase.removeChannel(channel); } catch { /* */ }
+        channel = null;
+      }
+    },
+  };
+}
+
 export function playMicChunk(
   ctx: AudioContext,
   payload: LiveMicChunkPayload,

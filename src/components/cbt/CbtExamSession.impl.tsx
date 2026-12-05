@@ -29,6 +29,7 @@ import { startScreenShareStream, onScreenShareEnded, stopScreenShareStream, hold
 import { useLiveScreenPublish } from "@/lib/use-live-screen-publish";
 import { useLiveCamPublish } from "@/lib/use-live-cam-publish";
 import { useLiveMicPublish } from "@/lib/use-live-mic-publish";
+import { startOfficerTalkSubscriber, playMicChunk } from "@/lib/live-audio";
 import { useExamAttemptHeartbeat } from "@/lib/use-exam-attempt-heartbeat";
 import { isExamAttemptFinished } from "@/lib/student";
 import { setExamActiveFlag } from "@/lib/fingerprint-lock";
@@ -546,6 +547,35 @@ export function CbtExamPage() {
     attemptId: liveAttemptId || attemptIdRef.current,
     getStream: () => mediaStreamRef.current || liveStream,
   });
+
+  // Hear officer/teacher Talk-to-student from live monitor
+  useEffect(() => {
+    if (!started || done || previewMode) return;
+    const schoolId = String(examQ.data?.school_id ?? student?.schoolId ?? session?.schoolId ?? "");
+    const attemptId = String(liveAttemptId || attemptIdRef.current || "");
+    if (!schoolId || !attemptId) return;
+    let ctx: AudioContext | null = null;
+    const sub = startOfficerTalkSubscriber({
+      schoolId,
+      attemptId,
+      onChunk: (payload) => {
+        try {
+          if (!ctx) {
+            const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+            ctx = new AC();
+          }
+          if (ctx.state === "suspended") void ctx.resume();
+          playMicChunk(ctx, payload, 1.25);
+        } catch (e) {
+          console.warn("[cbt] officer talk play", e);
+        }
+      },
+    });
+    return () => {
+      try { sub.stop(); } catch { /* */ }
+      try { void ctx?.close(); } catch { /* */ }
+    };
+  }, [started, done, previewMode, examQ.data?.school_id, student?.schoolId, session?.schoolId, liveAttemptId, id]);
 
 
   

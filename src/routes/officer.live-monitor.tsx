@@ -1630,23 +1630,6 @@ export function LiveMonitorPage({ courseIds = null, pageTitle }: LiveMonitorPage
               <List className="h-3 w-3 sm:h-3.5 sm:w-3.5" /> List
             </button>
           </div>
-          {isNativeShell() ? (
-            <button
-              type="button"
-              onClick={() => setDesktopView((v) => !v)}
-              title={desktopView ? "Exit desktop view" : "Desktop view"}
-              aria-pressed={desktopView}
-              className={cn(
-                "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition sm:h-8 sm:w-8",
-                desktopView
-                  ? "border-primary bg-primary text-white shadow-sm"
-                  : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50",
-              )}
-            >
-              <Monitor className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden />
-              <span className="sr-only">{desktopView ? "Exit desktop view" : "Desktop view"}</span>
-            </button>
-          ) : null}
         </div>
       </div>
       <div className="grid gap-3 lg:grid-cols-1 lg:gap-4">
@@ -1806,41 +1789,7 @@ export function LiveMonitorPage({ courseIds = null, pageTitle }: LiveMonitorPage
                 <p className="truncate text-sm font-extrabold text-slate-900">{selected.name}</p>
                 <p className="truncate text-[11px] text-slate-500">{selected.matric}</p>
               </div>
-              <button
-                type="button"
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold",
-                  talkOn ? "bg-emerald-600 text-white" : "border border-slate-200 bg-white text-slate-700",
-                )}
-                onClick={async () => {
-                  if (talkOn) {
-                    try { talkPubRef.current?.stop(); } catch { /* */ }
-                    talkPubRef.current = null;
-                    setTalkOn(false);
-                    return;
-                  }
-                  try {
-                    const { startLiveMicPublisher } = await import("@/lib/live-audio");
-                    const schoolId = String(selected?.a?.school_id || "");
-                    if (!schoolId || !selected) return;
-                    const pub = startLiveMicPublisher({
-                      schoolId,
-                      attemptId: selected.a.id,
-                      studentId: selected.a.student_id,
-                      examId: selected.a.exam_id,
-                    });
-                    talkPubRef.current = pub;
-                    setTalkOn(true);
-                  } catch (e) {
-                    console.warn("[talk]", e);
-                    setTalkOn(false);
-                  }
-                }}
-                aria-label="Talk to student"
-              >
-                {talkOn ? <Mic className="h-3.5 w-3.5" /> : <MicOff className="h-3.5 w-3.5" />}
-                {talkOn ? "Mic on" : "Talk"}
-              </button>
+              
               <button
                 type="button"
                 className="grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-slate-100"
@@ -1910,7 +1859,8 @@ export function LiveMonitorPage({ courseIds = null, pageTitle }: LiveMonitorPage
                           <img
                             src={camF!.src}
                             alt={`${selected.name} camera`}
-                            className="h-full w-full object-cover"
+                            className="h-full w-full cursor-zoom-in object-cover"
+                            onClick={() => setLightbox({ kind: "camera", src: camF!.src, title: `${selected.name} · Camera` })}
                           />
                         ) : (
                           <div className="flex h-full flex-col items-center justify-center gap-1.5 px-3 text-center text-white/70">
@@ -1964,7 +1914,8 @@ export function LiveMonitorPage({ courseIds = null, pageTitle }: LiveMonitorPage
                             <img
                               src={sf!.src}
                               alt={`${selected.name} screen`}
-                              className="mx-auto block min-h-full w-full bg-black object-contain object-top"
+                              className="mx-auto block min-h-full w-full cursor-zoom-in bg-black object-contain object-top"
+                              onClick={() => setLightbox({ kind: "screen", src: sf!.src, title: `${selected.name} · Screen share` })}
                             />
                           </div>
                         ) : (
@@ -2074,6 +2025,47 @@ export function LiveMonitorPage({ courseIds = null, pageTitle }: LiveMonitorPage
                   </Button>
                   );
                 })()}
+                <Button
+                  size="sm"
+                  variant={talkOn ? "default" : "outline"}
+                  className={cn(
+                    "h-8 text-xs font-semibold",
+                    talkOn && "bg-emerald-600 text-white hover:bg-emerald-700",
+                  )}
+                  disabled={actionBusy || warningBusy}
+                  onClick={async () => {
+                    if (talkOn) {
+                      try { talkPubRef.current?.stop(); } catch { /* */ }
+                      talkPubRef.current = null;
+                      setTalkOn(false);
+                      toast.message("Talk ended");
+                      return;
+                    }
+                    try {
+                      const { startOfficerTalkPublisher } = await import("@/lib/live-audio");
+                      const sid = String(schoolId || "");
+                      if (!sid || !selected) {
+                        toast.error("School session missing");
+                        return;
+                      }
+                      const pub = startOfficerTalkPublisher({
+                        schoolId: sid,
+                        attemptId: selected.a.id,
+                        studentId: selected.a.student_id,
+                        examId: selected.a.exam_id,
+                      });
+                      talkPubRef.current = pub;
+                      setTalkOn(true);
+                      toast.success("Mic on — speaking to student");
+                    } catch (e) {
+                      console.warn("[talk]", e);
+                      toast.error("Allow microphone permission to talk");
+                      setTalkOn(false);
+                    }
+                  }}
+                >
+                  {talkOn ? (<><Mic className="mr-1 h-3.5 w-3.5" /> Stop talk</>) : (<><MicOff className="mr-1 h-3.5 w-3.5" /> Talk</>)}
+                </Button>
                 <Button size="sm" variant="outline" className="h-8 border-red-300 bg-red-50 text-xs font-semibold text-red-700 hover:bg-red-100" disabled={actionBusy || warningBusy} onClick={() => void officerControl("terminate")}>
                   Terminate Exam
                 </Button>
@@ -2123,9 +2115,18 @@ export function LiveMonitorPage({ courseIds = null, pageTitle }: LiveMonitorPage
           <div className="flex items-center gap-2 px-3 py-2 text-white">
             <button type="button" className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold" onClick={() => setLightbox(null)}>← Back</button>
             <span className="text-sm font-bold">{lightbox.title}</span>
+            <span className="ml-auto text-[10px] font-semibold text-emerald-300">LIVE</span>
           </div>
           <div className="min-h-0 flex-1 p-2" onClick={(e) => e.stopPropagation()}>
-            <img src={lightbox.src} alt="" className="h-full w-full object-contain" />
+            <img
+              src={
+                (lightbox.kind === "camera"
+                  ? (selected?.camFrame?.src || selected?.frame?.src || lightbox.src)
+                  : (selected?.scrFrame?.src || selected?.frame?.src || lightbox.src)) || lightbox.src
+              }
+              alt=""
+              className="h-full w-full object-contain"
+            />
           </div>
         </div>
       ) : null}
