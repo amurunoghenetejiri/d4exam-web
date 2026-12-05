@@ -324,6 +324,11 @@ export function LiveMonitorPage({ courseIds = null, pageTitle }: LiveMonitorPage
     };
   }, [desktopView]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** Cards per row: 2–12 (pinch / slider). Default 4 so more students fit. */
+  const [gridDensity, setGridDensity] = useState(4);
+  const [lightbox, setLightbox] = useState<{ kind: "camera" | "screen"; src: string; title: string } | null>(null);
+  const [talkOn, setTalkOn] = useState(false);
+  const talkPubRef = useRef<{ stop: () => void } | null>(null);
   /** Manual drag order of attempt ids (officer/teacher can rearrange cards). */
   const [cardOrderIds, setCardOrderIds] = useState<string[]>([]);
   const dragIdRef = useRef<string | null>(null);
@@ -611,7 +616,7 @@ export function LiveMonitorPage({ courseIds = null, pageTitle }: LiveMonitorPage
   });
 
   const eventsQ = useQuery({
-    queryKey: ["officer-live-events", schoolId],
+    queryKey: ["officer-live-events", schoolId, selectedId],
     enabled: Boolean(schoolId),
     staleTime: 1_000,
     refetchInterval: 4_000,
@@ -1237,14 +1242,18 @@ export function LiveMonitorPage({ courseIds = null, pageTitle }: LiveMonitorPage
     const studentId = String(selected.a.student_id || "");
     return events
       .filter((e) => {
-        if (String(e.student_id || "") !== studentId) return false;
-        // Prefer attempt-scoped events when attempt_id is present
-        if (e.attempt_id) return String(e.attempt_id) === attemptId;
-        // Fallback: same exam (legacy rows without attempt_id)
-        if (e.exam_id) return String(e.exam_id) === examId;
-        return true;
+        const eAttempt = String(e.attempt_id || "");
+        const eStudent = String(e.student_id || "");
+        const eExam = String(e.exam_id || "");
+        // Match by attempt id first (most reliable)
+        if (eAttempt && eAttempt === attemptId) return true;
+        // Same student + same exam
+        if (eStudent && eStudent === studentId && eExam && eExam === examId) return true;
+        // Same student only (recent activity) when exam missing on legacy rows
+        if (eStudent && eStudent === studentId && !eExam && !eAttempt) return true;
+        return false;
       })
-      .slice(0, 80);
+      .slice(0, 120);
   }, [events, selected]);
 
   const primaryExamLabel = (() => {
@@ -1469,18 +1478,46 @@ export function LiveMonitorPage({ courseIds = null, pageTitle }: LiveMonitorPage
   ] as const;
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] px-0 sm:px-0">
-      <PageHeader
-        title={pageTitle || "Live Monitoring"}
-        description={
-          <span className="flex flex-wrap items-center gap-1.5 text-[12px] sm:text-sm">
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 sm:gap-1.5 sm:px-2 sm:text-[11px]">
+    <div className="fixed inset-0 z-40 flex flex-col bg-slate-50 overflow-hidden">
+      <div className="flex shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3 py-2.5 sm:px-4">
+        <button
+          type="button"
+          onClick={() => {
+            try {
+              window.history.length > 1 ? window.history.back() : (window.location.href = "/officer");
+            } catch {
+              window.location.href = "/officer";
+            }
+          }}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+        >
+          ← Back
+        </button>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm font-bold text-slate-900">{pageTitle || "Live Monitoring"}</div>
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" /> LIVE
             </span>
-            <span className="min-w-0 truncate text-slate-600">{primaryExamLabel}</span>
-          </span>
-        }
-      />
+            <span className="truncate">{primaryExamLabel}</span>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <label className="hidden text-[10px] font-semibold text-slate-500 sm:inline">Cards / row</label>
+          <input
+            type="range"
+            min={2}
+            max={12}
+            step={1}
+            value={gridDensity}
+            onChange={(e) => setGridDensity(Number(e.target.value))}
+            className="w-24 accent-primary sm:w-32"
+            title="Resize student cards (2–12 per row)"
+          />
+          <span className="w-6 text-center text-xs font-bold text-slate-700">{gridDensity}</span>
+        </div>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 py-3 sm:px-3">
       <div className="mb-3 grid grid-cols-3 gap-1.5 sm:mb-4 sm:grid-cols-3 sm:gap-2 lg:grid-cols-6">
         <StatCard label="Writing" value={stats.writing} />
         <StatCard label="Online" value={stats.online} tone="emerald" />
@@ -1647,7 +1684,7 @@ export function LiveMonitorPage({ courseIds = null, pageTitle }: LiveMonitorPage
             
               <Button type="button" variant={audioMuted ? "outline" : "default"} size="sm" className={cn("h-7 shrink-0 px-2 text-[10px] font-semibold sm:h-8 sm:text-xs", !audioMuted && "bg-emerald-600 text-white hover:bg-emerald-700")} onClick={() => { setAudioMuted((m) => { const next = !m; if (!next) { try { if (!audioCtxRef.current) { const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext; audioCtxRef.current = new AC(); } void audioCtxRef.current?.resume(); } catch { /* ignore */ } } return next; }); }} title={audioMuted ? "Unmute student microphones" : "Mute all"}>{audioMuted ? (<><MicOff className="mr-1 h-3.5 w-3.5" /> Muted</>) : (<><Mic className="mr-1 h-3.5 w-3.5" /> Listening</>)}</Button>
 {view === "grid" ? (
-            <div className="d4-monitor-grid grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-2 xl:grid-cols-3">
+            <div className="d4-monitor-grid grid gap-2 sm:gap-2" style={{ gridTemplateColumns: `repeat(${gridDensity}, minmax(0, 1fr))` }} onTouchStart={(e) => { (e.currentTarget as any)._pinch = e.touches.length === 2 ? Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY) : 0; }} onTouchMove={(e) => { if (e.touches.length !== 2) return; const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); const prev = (e.currentTarget as any)._pinch || dist; const delta = dist - prev; (e.currentTarget as any)._pinch = dist; if (Math.abs(delta) > 18) { setGridDensity((d) => Math.min(12, Math.max(2, d + (delta > 0 ? -1 : 1)))); (e.currentTarget as any)._pinch = dist + (delta > 0 ? 40 : -40); } }}>
               {orderedFiltered.map((c) => (
                 <StudentCard
                   key={c.a.id}
@@ -1741,21 +1778,24 @@ export function LiveMonitorPage({ courseIds = null, pageTitle }: LiveMonitorPage
       </div>
       {selected && (
         <div
-          className="fixed inset-0 z-[70] flex flex-col bg-black/40 lg:left-64"
+          className="fixed inset-0 z-[70] flex flex-col bg-black/40"
           style={{ paddingTop: "max(0px, env(safe-area-inset-top, 0px))" }}
           onClick={() => setSelectedId(null)}
         >
-          {/* Spacer for top app bar so header is never covered */}
-          <div className="h-12 shrink-0 sm:h-16" aria-hidden />
           <div
-            className="flex min-h-0 flex-1 flex-col overflow-hidden bg-white shadow-2xl"
+            className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-white shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 px-3 py-2.5 sm:px-4 sm:py-3">
               <button
                 type="button"
                 className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                onClick={() => setSelectedId(null)}
+                onClick={() => {
+                  try { talkPubRef.current?.stop(); } catch { /* */ }
+                  talkPubRef.current = null;
+                  setTalkOn(false);
+                  setSelectedId(null);
+                }}
                 aria-label="Back to all students"
               >
                 <ChevronLeft className="h-3.5 w-3.5" aria-hidden /> Back
@@ -1766,8 +1806,48 @@ export function LiveMonitorPage({ courseIds = null, pageTitle }: LiveMonitorPage
               </div>
               <button
                 type="button"
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold",
+                  talkOn ? "bg-emerald-600 text-white" : "border border-slate-200 bg-white text-slate-700",
+                )}
+                onClick={async () => {
+                  if (talkOn) {
+                    try { talkPubRef.current?.stop(); } catch { /* */ }
+                    talkPubRef.current = null;
+                    setTalkOn(false);
+                    return;
+                  }
+                  try {
+                    const { startLiveMicPublisher } = await import("@/lib/live-audio");
+                    const schoolId = String(selected?.a?.school_id || "");
+                    if (!schoolId || !selected) return;
+                    const pub = startLiveMicPublisher({
+                      schoolId,
+                      attemptId: selected.a.id,
+                      studentId: selected.a.student_id,
+                      examId: selected.a.exam_id,
+                    });
+                    talkPubRef.current = pub;
+                    setTalkOn(true);
+                  } catch (e) {
+                    console.warn("[talk]", e);
+                    setTalkOn(false);
+                  }
+                }}
+                aria-label="Talk to student"
+              >
+                {talkOn ? <Mic className="h-3.5 w-3.5" /> : <MicOff className="h-3.5 w-3.5" />}
+                {talkOn ? "Mic on" : "Talk"}
+              </button>
+              <button
+                type="button"
                 className="grid h-9 w-9 shrink-0 place-items-center rounded-full hover:bg-slate-100"
-                onClick={() => setSelectedId(null)}
+                onClick={() => {
+                  try { talkPubRef.current?.stop(); } catch { /* */ }
+                  talkPubRef.current = null;
+                  setTalkOn(false);
+                  setSelectedId(null);
+                }}
                 aria-label="Close"
               >
                 <X className="h-5 w-5" />
@@ -2037,8 +2117,22 @@ export function LiveMonitorPage({ courseIds = null, pageTitle }: LiveMonitorPage
         </div>
       )}
     </div>
+    </div>
   );
 }
+
+
+      {lightbox && (
+        <div className="fixed inset-0 z-[80] flex flex-col bg-black" onClick={() => setLightbox(null)}>
+          <div className="flex items-center gap-2 px-3 py-2 text-white">
+            <button type="button" className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold" onClick={() => setLightbox(null)}>← Back</button>
+            <span className="text-sm font-bold">{lightbox.title}</span>
+          </div>
+          <div className="min-h-0 flex-1 p-2" onClick={(e) => e.stopPropagation()}>
+            <img src={lightbox.src} alt="" className="h-full w-full object-contain" />
+          </div>
+        </div>
+      )}
 
 function StatCard({
   label,

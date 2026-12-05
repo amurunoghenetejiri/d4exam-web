@@ -70,6 +70,10 @@ export function StudentLayout({ children }: { children: ReactNode }) {
 }
 
 export function TeacherLayout({ children }: { children: ReactNode }) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  if (pathname.includes("/live-monitor") || pathname.includes("/live-exams")) {
+    return <>{children}</>;
+  }
   return <RoleShell config={teacherNav}>{children}</RoleShell>;
 }
 
@@ -78,6 +82,10 @@ export function AdminLayout({ children }: { children: ReactNode }) {
 }
 
 export function OfficerLayout({ children }: { children: ReactNode }) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  if (pathname.includes("/live-monitor")) {
+    return <>{children}</>;
+  }
   return <RoleShell config={officerNav}>{children}</RoleShell>;
 }
 

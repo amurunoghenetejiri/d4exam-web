@@ -699,6 +699,15 @@ export function FingerprintLockGate() {
     return () => window.clearTimeout(t);
   }, [locked, splashDone, native]);
 
+  useEffect(() => {
+    const onNativeUnlock = () => {
+      try { finishUnlock(); } catch { /* ignore */ }
+    };
+    window.addEventListener("d4-fp-unlocked", onNativeUnlock);
+    return () => window.removeEventListener("d4-fp-unlocked", onNativeUnlock);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function finishUnlock(opts?: { fromPassword?: boolean }) {
     setFingerprintLocked(false);
     clearBackgroundMark();
